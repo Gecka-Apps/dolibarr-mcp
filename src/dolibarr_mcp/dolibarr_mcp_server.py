@@ -372,7 +372,7 @@ async def main():
             conn = await _get_connection(config)
             conn.close()
             ANALYTICS_AVAILABLE = True
-            print("✅ Database connection successful", file=sys.stderr)
+            print(f"✅ Database connection successful (TLS: {config.db_ssl_mode})", file=sys.stderr)
             print("📊 Analytics tools available (top sellers, sales summary, low stock)", file=sys.stderr)
         except Exception as e:
             ANALYTICS_AVAILABLE = False

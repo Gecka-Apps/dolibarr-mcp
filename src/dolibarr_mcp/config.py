@@ -3,12 +3,16 @@
 import os
 import sys
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
 load_dotenv()
+
+# TLS modes accepted for the analytics database connection, named after the
+# mysql client's --ssl-mode so the values transfer from any MySQL documentation.
+DB_SSL_MODES = frozenset({"disabled", "required", "verify_ca", "verify_identity"})
 
 
 class Config(BaseSettings):
@@ -124,6 +128,20 @@ class Config(BaseSettings):
         default="llx_",
     )
 
+    db_ssl_mode: str = Field(
+        description=(
+            "TLS mode for the analytics database connection: disabled, required "
+            "(encrypt without checking the certificate), verify_ca (validate the "
+            "chain against DB_SSL_CA) or verify_identity (also match the hostname)"
+        ),
+        default="disabled",
+    )
+
+    db_ssl_ca: str = Field(
+        description="Path to the CA certificate bundle, required by verify_ca and verify_identity",
+        default="",
+    )
+
     @property
     def db_available(self) -> bool:
         """Whether database connection is configured."""
@@ -234,6 +252,28 @@ class Config(BaseSettings):
         if not 1 <= port <= 65535:
             raise ValueError("MCP_HTTP_PORT must be between 1 and 65535")
         return port
+
+    @field_validator("db_ssl_mode")
+    @classmethod
+    def validate_db_ssl_mode(cls, v: str) -> str:
+        """Validate the analytics database TLS mode."""
+        mode = (v or "disabled").strip().lower()
+        if mode not in DB_SSL_MODES:
+            raise ValueError(
+                f"Invalid DB_SSL_MODE '{v}': expected one of {', '.join(sorted(DB_SSL_MODES))}"
+            )
+        return mode
+
+    @model_validator(mode="after")
+    def validate_db_ssl_ca(self) -> "Config":
+        """Certificate validation needs a readable CA bundle to validate against."""
+        if not self.db_available or self.db_ssl_mode not in ("verify_ca", "verify_identity"):
+            return self
+        if not self.db_ssl_ca:
+            raise ValueError(f"DB_SSL_MODE={self.db_ssl_mode} requires DB_SSL_CA")
+        if not os.path.isfile(self.db_ssl_ca):
+            raise ValueError(f"DB_SSL_CA does not point to a file: {self.db_ssl_ca}")
+        return self
 
     @classmethod
     def from_env(cls) -> "Config":

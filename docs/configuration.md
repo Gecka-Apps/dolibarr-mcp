@@ -15,6 +15,35 @@ host application that will launch the server.
 | `MAX_RETRIES` | Retries for transient HTTP errors (default `2`). |
 | `RETRY_BACKOFF_SECONDS` | Base backoff for retries (default `0.5`). |
 
+## Analytics database
+
+The three analytics tools read the Dolibarr database directly, bypassing the REST API and therefore its permission model. Leave these unset to run without them; the tools then advertise themselves as unavailable.
+
+| Variable | Description |
+| --- | --- |
+| `DB_HOST` | MySQL/MariaDB host. Setting it, along with `DB_NAME` and `DB_USER`, is what enables the analytics tools. |
+| `DB_PORT` | Database port (default `3306`). |
+| `DB_NAME` | Dolibarr database name. |
+| `DB_USER` / `DB_PASSWORD` | Credentials. A read-only account is enough, every analytics query is a `SELECT`. |
+| `DB_PREFIX` | Table prefix (default `llx_`). |
+| `DB_SSL_MODE` | `disabled` (default), `required`, `verify_ca` or `verify_identity`, named after the `mysql` client's `--ssl-mode`. |
+| `DB_SSL_CA` | CA certificate bundle, required by `verify_ca` and `verify_identity`. |
+
+`required` encrypts the connection without judging the certificate, which stops passive capture but not an active attacker. The `verify_*` modes are the ones to use whenever the traffic leaves the host: analytics results carry sales figures and customer names. The resolved mode is printed at startup next to the database connection check.
+
+With any mode other than `disabled`, the connection is refused when the server does not offer TLS: it never falls back to clear text, and no credentials are sent.
+
+`DB_SSL_CA` is read by the server process, so under Docker Compose the path is one inside the container. The image ships the system bundle at `/etc/ssl/certs/ca-certificates.crt`; a private CA has to be mounted, for instance with a `docker-compose.override.yml`:
+
+```yaml
+services:
+  dolibarr-mcp:
+    volumes:
+      - ./db-ca.pem:/run/secrets/db-ca.pem:ro
+```
+
+and `DB_SSL_CA=/run/secrets/db-ca.pem`.
+
 ## Example `.env`
 
 ```env

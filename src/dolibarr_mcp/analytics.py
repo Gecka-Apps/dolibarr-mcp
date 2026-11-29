@@ -8,6 +8,7 @@ Requires the ``aiomysql`` package and database credentials in config.
 """
 
 import logging
+import ssl
 from typing import Any, Dict, List, Optional
 
 from .config import Config
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 try:
     import aiomysql
+    from pymysql.constants import CLIENT, CR
     HAS_AIOMYSQL = True
 except ImportError:
     HAS_AIOMYSQL = False
@@ -38,6 +40,50 @@ def analytics_available(config: Config) -> bool:
     return HAS_AIOMYSQL and config.db_available
 
 
+def _build_ssl_context(config: Config) -> Optional[ssl.SSLContext]:
+    """Build the TLS context for the database connection, None when disabled.
+
+    ``required`` encrypts without judging the certificate, which still defeats
+    passive capture; the ``verify_*`` modes add chain and hostname checks and so
+    need the CA bundle the config validator makes mandatory for them.
+    """
+    mode = config.db_ssl_mode
+    if mode == "disabled":
+        return None
+
+    if mode == "required":
+        context = ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        return context
+
+    context = ssl.create_default_context(cafile=config.db_ssl_ca)
+    if mode == "verify_ca":
+        context.check_hostname = False
+    return context
+
+
+if HAS_AIOMYSQL:
+
+    class _StrictTLSConnection(aiomysql.Connection):
+        """Connection that refuses to authenticate in clear when TLS is requested.
+
+        aiomysql only starts TLS when the server greeting advertises
+        CLIENT.SSL and carries on unencrypted otherwise. The greeting travels
+        in clear, so an attacker on the path can strip the flag; the check
+        therefore sits before the first authentication packet leaves.
+        """
+
+        async def _request_authentication(self):
+            if self._ssl_context and not self.server_capabilities & CLIENT.SSL:
+                raise aiomysql.OperationalError(
+                    CR.CR_SSL_CONNECTION_ERROR,
+                    "TLS is required by DB_SSL_MODE but the database server "
+                    "does not offer it",
+                )
+            await super()._request_authentication()
+
+
 async def _get_connection(config: Config):
     """Create a single async MySQL connection."""
     if not HAS_AIOMYSQL:
@@ -50,7 +96,7 @@ async def _get_connection(config: Config):
             "Database not configured. Set DB_HOST, DB_NAME, DB_USER, "
             "DB_PASSWORD in your .env file to enable analytics."
         )
-    return await aiomysql.connect(
+    conn = _StrictTLSConnection(
         host=config.db_host,
         port=config.db_port,
         db=config.db_name,
@@ -58,7 +104,10 @@ async def _get_connection(config: Config):
         password=config.db_password,
         charset="utf8mb4",
         autocommit=True,
+        ssl=_build_ssl_context(config),
     )
+    await conn._connect()
+    return conn
 
 
 async def _fetch_all(config: Config, query: str, args: tuple = ()) -> List[Dict[str, Any]]:

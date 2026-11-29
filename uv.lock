@@ -525,8 +525,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.9.0" },
-    { name = "aiomysql", marker = "extra == 'analytics'", specifier = ">=0.2.0" },
-    { name = "aiomysql", marker = "extra == 'dev'", specifier = ">=0.2.0" },
+    { name = "aiomysql", marker = "extra == 'analytics'", specifier = ">=0.3.2,<0.4" },
+    { name = "aiomysql", marker = "extra == 'dev'", specifier = ">=0.3.2,<0.4" },
     { name = "click", specifier = ">=8.1.0" },
     { name = "mcp", specifier = ">=1.27,<2" },
     { name = "pydantic", specifier = ">=2.5.0" },

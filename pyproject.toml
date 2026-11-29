@@ -48,13 +48,15 @@ dependencies = [
 
 [project.optional-dependencies]
 analytics = [
-    "aiomysql>=0.2.0",
+    # analytics.py overrides Connection._request_authentication, a private
+    # method, to enforce TLS: a new minor needs that hook checked again.
+    "aiomysql>=0.3.2,<0.4",
 ]
 dev = [
     "pytest>=7.4.0",
     "pytest-asyncio>=0.21.0",
     "pytest-cov>=4.1.0",
-    "aiomysql>=0.2.0",
+    "aiomysql>=0.3.2,<0.4",
 ]
 
 [project.urls]
