@@ -76,6 +76,8 @@ TOOL_PERMISSIONS: dict[str, list[str]] = {
     "set_invoice_project": ["facture.creer"],
     "validate_invoice": ["facture.creer"],
     "search_invoices": ["facture.lire"],
+    "get_invoice_templates": ["facture.lire"],
+    "get_invoice_template_by_id": ["facture.lire"],
     "set_invoice_to_draft": ["facture.creer"],
     "add_payment_to_invoice": ["facture.paiement"],
     # Proposals (quotes / devis). rights_class is `propale` in the catalogue.

@@ -915,6 +915,37 @@ class DolibarrClient:
         result = await self.request("GET", "invoices", params=params)
         return result if isinstance(result, list) else []
 
+    async def get_invoice_templates(
+        self,
+        limit: int = 100,
+        page: int = 1,
+        customer_id: Optional[int] = None,
+        status: Optional[str] = None,
+        sortfield: Optional[str] = None,
+        sortorder: Optional[str] = None,
+        properties: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """List template (recurring) invoices. Requires Dolibarr 23.0+.
+
+        status is draft (no recurrence set), active or suspended.
+        """
+        params: Dict[str, Any] = {"limit": limit}
+        if customer_id is not None:
+            params["thirdparty_ids"] = str(customer_id)
+        if status:
+            params["status"] = status
+        self._add_list_params(params, page=page, sortfield=sortfield, sortorder=sortorder, properties=properties)
+        result = await self.request("GET", "invoices/templates", params=params)
+        return result if isinstance(result, list) else []
+
+    async def get_invoice_template_by_id(self, template_id: int) -> Dict[str, Any]:
+        """Get one template (recurring) invoice with its lines."""
+        result = await self.request("GET", f"invoices/templates/{template_id}")
+        # Dolibarr answers 200 with an all-null object for an unknown id.
+        if not isinstance(result, dict) or not result.get("id"):
+            raise DolibarrAPIError(f"Invoice template {template_id} not found", status_code=404)
+        return result
+
     async def set_invoice_to_draft(self, invoice_id: int, idwarehouse: int = -1) -> Dict[str, Any]:
         """Revert a validated invoice back to draft (idwarehouse=-1 = no stock movement)."""
         return await self.request("POST", f"invoices/{invoice_id}/settodraft", data={"idwarehouse": idwarehouse})

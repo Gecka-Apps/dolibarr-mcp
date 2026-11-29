@@ -53,6 +53,20 @@ ENTITY_FIELD_SETS: Dict[str, Dict[str, Optional[List[str]]]] = {
         ],
         "full": None,
     },
+    "invoice_template": {
+        "summary": [
+            "id", "title", "socid", "total_ht", "total_ttc",
+            "frequency", "unit_frequency", "date_when", "date_last_gen",
+            "nb_gen_done", "nb_gen_max", "suspended",
+        ],
+        "standard": [
+            "id", "title", "socid", "total_ht", "total_tva", "total_ttc",
+            "frequency", "unit_frequency", "date_when", "date_last_gen",
+            "nb_gen_done", "nb_gen_max", "suspended", "auto_validate",
+            "fk_project", "note_public", "lines",
+        ],
+        "full": None,
+    },
     "order": {
         "summary": [
             "id", "ref", "socid", "date", "total_ht", "total_ttc", "status",
@@ -166,6 +180,7 @@ TOOL_RESPONSE_CONFIG: Dict[str, Dict[str, Any]] = {
     "get_products":  {"entity_type": "product",  "field_set": "summary", "is_list": True},
     "get_invoices":  {"entity_type": "invoice",  "field_set": "summary", "is_list": True},
     "search_invoices": {"entity_type": "invoice", "field_set": "summary", "is_list": True},
+    "get_invoice_templates": {"entity_type": "invoice_template", "field_set": "summary", "is_list": True},
     "get_orders":    {"entity_type": "order",    "field_set": "summary", "is_list": True},
     "get_proposals": {"entity_type": "proposal", "field_set": "summary", "is_list": True},
     "get_contacts":  {"entity_type": "contact",  "field_set": "summary", "is_list": True},
@@ -189,6 +204,7 @@ TOOL_RESPONSE_CONFIG: Dict[str, Dict[str, Any]] = {
     "get_customer_by_id": {"entity_type": "customer", "field_set": "full", "is_list": False},
     "get_product_by_id":  {"entity_type": "product",  "field_set": "full", "is_list": False},
     "get_invoice_by_id":  {"entity_type": "invoice",  "field_set": "full", "is_list": False},
+    "get_invoice_template_by_id": {"entity_type": "invoice_template", "field_set": "full", "is_list": False},
     "get_order_by_id":    {"entity_type": "order",    "field_set": "full", "is_list": False},
     "get_proposal_by_id": {"entity_type": "proposal", "field_set": "full", "is_list": False},
     "get_contact_by_id":  {"entity_type": "contact",  "field_set": "full", "is_list": False},
@@ -259,7 +275,7 @@ def _line_fields_for(entity_type: Optional[str], field_set: str) -> Optional[Lis
     """Return the line-level field list or None (no filtering)."""
     if field_set == "full":
         return None
-    if entity_type == "invoice":
+    if entity_type in ("invoice", "invoice_template"):
         return INVOICE_LINE_SUMMARY
     if entity_type == "order":
         return ORDER_LINE_SUMMARY

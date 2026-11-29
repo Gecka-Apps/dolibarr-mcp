@@ -343,6 +343,57 @@ TOOLS: list[Tool] = [
         },
     ),
     Tool(
+        name="get_invoice_templates",
+        description=(
+            "List template invoices (recurring invoices), optionally filtered by customer "
+            "and/or status. A template is the model Dolibarr generates invoices from on a "
+            "schedule; it is not an invoice itself. Requires Dolibarr 23.0+."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "customer_id": {"type": "integer", "description": "Customer ID (Dolibarr socid) to filter by"},
+                "status": {
+                    "type": "string",
+                    "enum": ["draft", "active", "suspended"],
+                    "description": "draft = no recurrence set, active = generating, suspended = paused",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of templates to return (default: 20)",
+                    "default": 20,
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "Page number for pagination (default: 1)",
+                    "default": 1,
+                },
+                **LIST_PARAMS,
+            },
+            "additionalProperties": False,
+        },
+    ),
+    Tool(
+        name="get_invoice_template_by_id",
+        description=(
+            "Get the details of exactly one template invoice (recurring invoice) by numeric ID, "
+            "including its lines and recurrence settings (frequency, next generation date, "
+            "number of invoices generated)."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "template_id": {
+                    "type": "integer",
+                    "description": "Exact numeric Dolibarr template invoice ID.",
+                },
+                **DETAIL_PARAMS,
+            },
+            "required": ["template_id"],
+            "additionalProperties": False,
+        },
+    ),
+    Tool(
         name="set_invoice_to_draft",
         description="Revert a validated invoice back to draft so its lines can be edited, then re-validated.",
         inputSchema={
@@ -457,6 +508,20 @@ async def search_invoices(ctx: ToolContext):
     )
 
 
+async def get_invoice_templates(ctx: ToolContext):
+    lk = extract_list_kwargs(ctx.arguments, ctx.config)
+    return await ctx.client.get_invoice_templates(
+        **lk,
+        customer_id=ctx.arguments.get("customer_id"),
+        status=ctx.arguments.get("status"),
+        properties=ctx.properties,
+    )
+
+
+async def get_invoice_template_by_id(ctx: ToolContext):
+    return await ctx.client.get_invoice_template_by_id(ctx.arguments["template_id"])
+
+
 async def set_invoice_to_draft(ctx: ToolContext):
     args = dict(ctx.arguments)
     invoice_id = args.pop("invoice_id")
@@ -482,6 +547,8 @@ HANDLERS = {
     "set_invoice_project": set_invoice_project,
     "validate_invoice": validate_invoice,
     "search_invoices": search_invoices,
+    "get_invoice_templates": get_invoice_templates,
+    "get_invoice_template_by_id": get_invoice_template_by_id,
     "set_invoice_to_draft": set_invoice_to_draft,
     "add_payment_to_invoice": add_payment_to_invoice,
 }

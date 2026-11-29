@@ -5,6 +5,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and adopts th
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ### Added
+- `get_invoice_templates` and `get_invoice_template_by_id`: read access to template (recurring) invoices. Listing requires Dolibarr 23.0+.
 - TLS for the analytics database connection: `DB_SSL_MODE` (`disabled`, `required`, `verify_ca`, `verify_identity`) and `DB_SSL_CA`. A server that does not offer TLS is refused before any credentials are sent, instead of falling back to clear text.
 - Restored README.md and CHANGELOG.md after merge conflicts while preserving the streamlined structure shared with `prestashop-mcp`.
 - Documented platform-specific setup covering Linux/macOS shells, Windows Visual Studio `vsenv`, and the Docker workflow.
