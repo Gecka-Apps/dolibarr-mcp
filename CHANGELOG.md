@@ -9,6 +9,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and adopts th
 - Restored README.md and CHANGELOG.md after merge conflicts while preserving the streamlined structure shared with `prestashop-mcp`.
 - Documented platform-specific setup covering Linux/macOS shells, Windows Visual Studio `vsenv`, and the Docker workflow.
 
+### Fixed
+- List tools skipped the second page of results: `page` is 1-based in the tools but was sent unchanged to Dolibarr, which counts from 0.
+
 ### Changed
 - Reconciled feature and tool descriptions so they capture both the detailed ERP coverage and the new documentation bundle layout.
 - Clarified configuration guidance around `pydantic-settings`, environment variables, and `.env` files.

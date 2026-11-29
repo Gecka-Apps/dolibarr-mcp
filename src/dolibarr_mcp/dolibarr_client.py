@@ -504,9 +504,12 @@ class DolibarrClient:
         sortorder: Optional[str] = None,
         properties: Optional[str] = None,
     ) -> None:
-        """Inject common pagination/sort/properties params into *params*."""
+        """Inject common pagination/sort/properties params into *params*.
+
+        *page* is 1-based, Dolibarr counts pages from 0.
+        """
         if page > 1:
-            params["page"] = page
+            params["page"] = page - 1
         if sortfield:
             params["sortfield"] = sortfield
             params["sortorder"] = sortorder or "ASC"
