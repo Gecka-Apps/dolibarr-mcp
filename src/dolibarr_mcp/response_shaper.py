@@ -136,6 +136,18 @@ ENTITY_FIELD_SETS: Dict[str, Dict[str, Optional[List[str]]]] = {
         ],
         "full": None,
     },
+    "event": {
+        "summary": [
+            "id", "datep", "code", "label", "elementtype", "elementid",
+            "socid", "fk_project", "userownerid", "email_to", "email_subject",
+        ],
+        "standard": [
+            "id", "datep", "datef", "code", "type_code", "label", "note_private",
+            "elementtype", "elementid", "socid", "fk_project", "userownerid",
+            "percentage", "email_from", "email_to", "email_tocc", "email_subject",
+        ],
+        "full": None,
+    },
     "category": {
         "summary": [
             "id", "label", "type", "fk_parent",
@@ -185,6 +197,7 @@ TOOL_RESPONSE_CONFIG: Dict[str, Dict[str, Any]] = {
     "get_proposals": {"entity_type": "proposal", "field_set": "summary", "is_list": True},
     "get_contacts":  {"entity_type": "contact",  "field_set": "summary", "is_list": True},
     "get_projects":  {"entity_type": "project",  "field_set": "summary", "is_list": True},
+    "get_events":    {"entity_type": "event",    "field_set": "summary", "is_list": True},
 
     # Search tools → standard, compact
     "search_products_by_ref":   {"entity_type": "product",  "field_set": "standard", "is_list": True},

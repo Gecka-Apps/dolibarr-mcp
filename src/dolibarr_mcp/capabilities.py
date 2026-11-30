@@ -132,6 +132,8 @@ TOOL_PERMISSIONS: dict[str, list[str]] = {
     "unlink_category": ["categorie.creer"],
     "get_products_by_category": ["categorie.lire"],
     "get_product_categories": ["produit.lire"],
+    # Agenda.
+    "get_events": ["agenda.myactions.read"],
     # Analytics run over a direct read-only SQL connection, so Dolibarr rights do
     # not constrain them technically; we still gate them by policy on the matching
     # read permission of the API user.

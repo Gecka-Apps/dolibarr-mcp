@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
@@ -25,6 +26,23 @@ class DolibarrAPIError(Exception):
 
 class DolibarrValidationError(DolibarrAPIError):
     """Raised for client-side validation failures before hitting the API."""
+
+
+# How agenda events are tied to each kind of record: most through the
+# elementtype/fk_element pair, third parties and projects through a column of
+# their own.
+EVENT_OBJECT_FILTERS = {
+    "invoice": "(t.elementtype:=:'invoice') and (t.fk_element:=:{id})",
+    "supplier_invoice": "(t.elementtype:=:'invoice_supplier') and (t.fk_element:=:{id})",
+    "order": "(t.elementtype:=:'order') and (t.fk_element:=:{id})",
+    "supplier_order": "(t.elementtype:=:'order_supplier') and (t.fk_element:=:{id})",
+    "proposal": "(t.elementtype:=:'propal') and (t.fk_element:=:{id})",
+    "product": "(t.elementtype:=:'product') and (t.fk_element:=:{id})",
+    "contract": "(t.elementtype:=:'contract') and (t.fk_element:=:{id})",
+    "ticket": "(t.elementtype:=:'ticket') and (t.fk_element:=:{id})",
+    "thirdparty": "(t.fk_soc:=:{id})",
+    "project": "(t.fk_project:=:{id})",
+}
 
 
 class DolibarrClient:
@@ -945,6 +963,43 @@ class DolibarrClient:
         if not isinstance(result, dict) or not result.get("id"):
             raise DolibarrAPIError(f"Invoice template {template_id} not found", status_code=404)
         return result
+
+    async def get_events(
+        self,
+        limit: int = 100,
+        page: int = 1,
+        object_type: Optional[str] = None,
+        object_id: Optional[int] = None,
+        code: Optional[str] = None,
+        sortfield: Optional[str] = None,
+        sortorder: Optional[str] = None,
+        properties: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """List agenda events, newest first, optionally those of one record
+        and/or of one event code (e.g. AC_BILL_SENTBYMAIL)."""
+        if (object_type is None) != (object_id is None):
+            raise DolibarrValidationError("object_type and object_id must be given together", status_code=400)
+        filters = []
+        if object_type is not None:
+            if object_type not in EVENT_OBJECT_FILTERS:
+                raise DolibarrValidationError(f"Unknown object_type '{object_type}'", status_code=400)
+            filters.append(EVENT_OBJECT_FILTERS[object_type].format(id=int(object_id)))
+        if code:
+            if not re.fullmatch(r"[A-Za-z0-9_]+", code):
+                raise DolibarrValidationError(f"Invalid event code '{code}'", status_code=400)
+            filters.append(f"(t.code:=:'{code}')")
+        params: Dict[str, Any] = {"limit": limit}
+        if filters:
+            params["sqlfilters"] = " and ".join(filters)
+        self._add_list_params(
+            params,
+            page=page,
+            sortfield=sortfield or "t.datep",
+            sortorder=sortorder if sortfield else "DESC",
+            properties=properties,
+        )
+        result = await self.request("GET", "agendaevents", params=params)
+        return result if isinstance(result, list) else []
 
     async def set_invoice_to_draft(self, invoice_id: int, idwarehouse: int = -1) -> Dict[str, Any]:
         """Revert a validated invoice back to draft (idwarehouse=-1 = no stock movement)."""
