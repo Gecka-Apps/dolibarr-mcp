@@ -1,9 +1,10 @@
-"""Read-only access to the general ledger using direct database access.
+"""Read-only access to the accounting data using direct database access.
 
 The Dolibarr REST API only offers a bulk file export of the ledger, with no
-filter by account or journal, so these queries read
-``accounting_bookkeeping`` directly. They share the analytics database
-connection and additionally need ``ACCOUNTING_TOOLS_ENABLED``.
+filter by account or journal, and nothing for the chart of accounts or the
+journals, so these queries read the accounting tables directly. They share
+the analytics database connection and additionally need
+``ACCOUNTING_TOOLS_ENABLED``.
 """
 
 from datetime import date
@@ -13,14 +14,28 @@ from .analytics import AnalyticsUnavailableError, _fetch_all
 from .config import Config
 from .dolibarr_client import DolibarrValidationError
 
-# Tools backed by the ledger queries below.
+# Tools backed by the queries below.
 ACCOUNTING_TOOLS = frozenset({
     "get_ledger_entries",
     "get_trial_balance",
+    "get_chart_of_accounts",
+    "get_accounting_journals",
 })
 
 MAX_LEDGER_LIMIT = 500
 MAX_BALANCE_LIMIT = 1000
+MAX_CHART_LIMIT = 1000
+
+# llx_accounting_journal.nature
+JOURNAL_NATURES = {
+    1: "miscellaneous",
+    2: "sales",
+    3: "purchases",
+    4: "bank",
+    5: "expense_reports",
+    8: "inventory",
+    9: "retained_earnings",
+}
 
 
 def _require_enabled(config: Config) -> None:
@@ -251,3 +266,108 @@ async def get_trial_balance(
         "count": len(rows),
         "items": rows,
     }
+
+
+async def get_chart_of_accounts(
+    config: Config,
+    *,
+    account: Optional[str] = None,
+    search: Optional[str] = None,
+    active_only: bool = True,
+    limit: int = 200,
+    page: int = 1,
+) -> Dict[str, Any]:
+    """List the accounts of the chart of accounts in use.
+
+    Args:
+        account: Account number or prefix ('41' covers every 41* account).
+        search: Text looked up in the account label.
+        active_only: Leave out the accounts closed in Dolibarr.
+        limit, page: Pagination, page is 1-based.
+    """
+    _require_enabled(config)
+    pfx = config.db_prefix
+    limit = max(1, min(limit, MAX_CHART_LIMIT))
+    page = max(1, page)
+
+    # The chart in use is the accounting_system row the CHARTOFACCOUNTS constant
+    # points at; a value set for the entity wins over the one shared by all (0).
+    clauses = [
+        "aa.entity = %s",
+        f"""asy.rowid = (
+            SELECT c.value FROM {pfx}const c
+            WHERE c.name = 'CHARTOFACCOUNTS' AND c.entity IN (0, %s)
+            ORDER BY c.entity DESC LIMIT 1
+        )""",
+    ]
+    args: List[Any] = [config.db_entity, config.db_entity]
+    if account:
+        clauses.append("aa.account_number LIKE %s")
+        args.append(_prefix_pattern(account))
+    if search:
+        clauses.append("aa.label LIKE %s")
+        args.append("%" + _prefix_pattern(search))
+    if active_only:
+        clauses.append("aa.active = 1")
+    where = " AND ".join(clauses)
+    source = f"""
+        FROM {pfx}accounting_account aa
+        JOIN {pfx}accounting_system asy ON asy.pcg_version = aa.fk_pcg_version
+        LEFT JOIN {pfx}accounting_account parent
+            ON parent.rowid = aa.account_parent AND parent.entity = aa.entity
+        WHERE {where}
+    """
+
+    total = await _fetch_all(config, f"SELECT COUNT(*) AS total_count {source}", tuple(args))
+    rows = await _fetch_all(
+        config,
+        f"""
+        SELECT
+            aa.account_number AS account,
+            aa.label,
+            aa.labelshort AS short_label,
+            parent.account_number AS parent_account,
+            aa.pcg_type AS type,
+            aa.active,
+            aa.reconcilable
+        {source}
+        ORDER BY aa.account_number
+        LIMIT %s OFFSET %s
+        """,
+        tuple(args) + (limit, (page - 1) * limit),
+    )
+    for row in rows:
+        row["active"] = bool(row["active"])
+        row["reconcilable"] = bool(row["reconcilable"])
+
+    return {
+        "total_count": total[0]["total_count"],
+        "page": page,
+        "count": len(rows),
+        "items": rows,
+    }
+
+
+async def get_accounting_journals(config: Config, *, active_only: bool = True) -> Dict[str, Any]:
+    """List the accounting journals with their code, label and nature."""
+    _require_enabled(config)
+    pfx = config.db_prefix
+
+    where = "j.entity = %s"
+    if active_only:
+        where += " AND j.active = 1"
+    rows = await _fetch_all(
+        config,
+        f"""
+        SELECT j.code, j.label, j.nature, j.active
+        FROM {pfx}accounting_journal j
+        WHERE {where}
+        ORDER BY j.code
+        """,
+        (config.db_entity,),
+    )
+    for row in rows:
+        row["nature"] = JOURNAL_NATURES.get(row["nature"], str(row["nature"]))
+        row["active"] = bool(row["active"])
+
+    return {"count": len(rows), "items": rows}

@@ -46,14 +46,14 @@ and `DB_SSL_CA=/run/secrets/db-ca.pem`.
 
 ## Accounting tools
 
-`get_ledger_entries` and `get_trial_balance` read the general ledger from the database, because the Dolibarr REST API only offers a bulk file export of it. They use the analytics database connection and three conditions must hold: the connection is configured, `ACCOUNTING_TOOLS_ENABLED` is `true`, and the API user has the Dolibarr right to read ledger operations (`accounting.mouvements.lire`).
+`get_ledger_entries`, `get_trial_balance`, `get_chart_of_accounts` and `get_accounting_journals` read the accounting tables from the database, because the Dolibarr REST API only offers a bulk file export of the ledger. They use the analytics database connection and three conditions must hold: the connection is configured, `ACCOUNTING_TOOLS_ENABLED` is `true`, and the API user has the Dolibarr right to read ledger operations (`accounting.mouvements.lire`).
 
 | Variable | Description |
 | --- | --- |
-| `ACCOUNTING_TOOLS_ENABLED` | `true` to expose the ledger tools (default `false`). Configuring the database alone does not open the accounting data. |
+| `ACCOUNTING_TOOLS_ENABLED` | `true` to expose the accounting tools (default `false`). Configuring the database alone does not open the accounting data. |
 | `DB_ENTITY` | Dolibarr entity (company) the ledger queries are restricted to (default `1`). |
 
-The queries are read-only. The database account only needs `SELECT` on the `accounting_bookkeeping` table for them.
+The queries are read-only. The database account only needs `SELECT` on the `accounting_bookkeeping`, `accounting_account`, `accounting_system`, `accounting_journal` and `const` tables for them.
 
 ## Example `.env`
 

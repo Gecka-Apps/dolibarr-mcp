@@ -396,7 +396,7 @@ async def main():
         print("📝 Set DB_HOST, DB_NAME, DB_USER, DB_PASSWORD to enable analytics", file=sys.stderr)
 
     if ACCOUNTING_ENABLED and ANALYTICS_AVAILABLE:
-        print("📒 Accounting tools available (ledger entries, trial balance)", file=sys.stderr)
+        print("📒 Accounting tools available (ledger entries, trial balance, chart of accounts, journals)", file=sys.stderr)
     elif ACCOUNTING_ENABLED:
         print("⚠️  ACCOUNTING_TOOLS_ENABLED is set but the database is unavailable", file=sys.stderr)
 

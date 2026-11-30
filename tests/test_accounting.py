@@ -172,3 +172,64 @@ async def test_refused_to_a_user_without_the_ledger_right(monkeypatch):
     monkeypatch.setattr(server, "ACCOUNTING_ENABLED", True)
     for name in ACCOUNTING_TOOLS:
         assert not server.CAPABILITIES.is_allowed(name)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", [accounting.get_chart_of_accounts, accounting.get_accounting_journals])
+async def test_reference_tools_refused_when_disabled(tool, fetch):
+    with pytest.raises(AnalyticsUnavailableError, match="ACCOUNTING_TOOLS_ENABLED"):
+        await tool(_config(accounting_tools_enabled=False))
+    fetch.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_chart_of_accounts_reads_the_chart_in_use(monkeypatch):
+    calls = []
+
+    async def fake(config, query, args=()):
+        calls.append((query, args))
+        if "COUNT(*)" in query:
+            return [{"total_count": 1}]
+        return [{"account": "411", "label": "Clients", "active": 1, "reconcilable": 0}]
+
+    monkeypatch.setattr(accounting, "_fetch_all", fake)
+    result = await accounting.get_chart_of_accounts(_config(db_entity=2), account="41", search="cli", limit=10, page=2)
+
+    query, args = calls[1]
+    assert "c.name = 'CHARTOFACCOUNTS'" in query
+    assert "aa.active = 1" in query
+    assert args == (2, 2, "41%", "%cli%", 10, 10)
+    assert result["total_count"] == 1
+    assert result["items"][0]["active"] is True
+    assert result["items"][0]["reconcilable"] is False
+
+
+@pytest.mark.asyncio
+async def test_chart_of_accounts_can_include_closed_accounts(monkeypatch):
+    queries = []
+
+    async def fake(config, query, args=()):
+        queries.append(query)
+        return [{"total_count": 0}] if "COUNT(*)" in query else []
+
+    monkeypatch.setattr(accounting, "_fetch_all", fake)
+    await accounting.get_chart_of_accounts(_config(), active_only=False)
+
+    assert all("aa.active = 1" not in query for query in queries)
+
+
+@pytest.mark.asyncio
+async def test_journals_name_their_nature(monkeypatch):
+    rows = [
+        {"code": "BQ", "label": "Bank", "nature": 4, "active": 1},
+        {"code": "XX", "label": "Unknown", "nature": 7, "active": 0},
+    ]
+    mock = AsyncMock(return_value=rows)
+    monkeypatch.setattr(accounting, "_fetch_all", mock)
+
+    result = await accounting.get_accounting_journals(_config(db_entity=4), active_only=False)
+
+    assert mock.call_args.args[2] == (4,)
+    assert "j.active = 1" not in mock.call_args.args[1]
+    assert [j["nature"] for j in result["items"]] == ["bank", "7"]
+    assert [j["active"] for j in result["items"]] == [True, False]

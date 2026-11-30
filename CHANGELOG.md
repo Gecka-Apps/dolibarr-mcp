@@ -5,7 +5,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and adopts th
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ### Added
-- `get_ledger_entries` and `get_trial_balance`: read access to the general ledger over the database connection, off unless `ACCOUNTING_TOOLS_ENABLED=true` and gated on the Dolibarr right to read ledger operations.
+- `get_ledger_entries`, `get_trial_balance`, `get_chart_of_accounts` and `get_accounting_journals`: read access to the general ledger, the chart of accounts and the journals over the database connection, off unless `ACCOUNTING_TOOLS_ENABLED=true` and gated on the Dolibarr right to read ledger operations.
 - `get_invoice_templates` and `get_invoice_template_by_id`: read access to template (recurring) invoices. Listing requires Dolibarr 23.0+.
 - TLS for the analytics database connection: `DB_SSL_MODE` (`disabled`, `required`, `verify_ca`, `verify_identity`) and `DB_SSL_CA`. A server that does not offer TLS is refused before any credentials are sent, instead of falling back to clear text.
 - Restored README.md and CHANGELOG.md after merge conflicts while preserving the streamlined structure shared with `prestashop-mcp`.
