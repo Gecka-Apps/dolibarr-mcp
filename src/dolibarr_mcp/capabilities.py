@@ -138,6 +138,8 @@ TOOL_PERMISSIONS: dict[str, list[str]] = {
     "get_top_selling_products": ["facture.lire"],
     "get_sales_summary": ["facture.lire"],
     "get_low_stock_products": ["produit.lire"],
+    "get_ledger_entries": ["accounting.mouvements.lire"],
+    "get_trial_balance": ["accounting.mouvements.lire"],
     # Arbitrary passthrough - administrators only.
     "dolibarr_raw_api": [ADMIN_ONLY],
 }

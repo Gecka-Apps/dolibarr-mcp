@@ -35,6 +35,8 @@ services:
       DB_PREFIX: ${DB_PREFIX:-llx_}
       DB_SSL_MODE: ${DB_SSL_MODE:-disabled}
       DB_SSL_CA: ${DB_SSL_CA:-}
+      DB_ENTITY: ${DB_ENTITY:-1}
+      ACCOUNTING_TOOLS_ENABLED: ${ACCOUNTING_TOOLS_ENABLED:-false}
 
     # Expose port for HTTP MCP clients
     ports:

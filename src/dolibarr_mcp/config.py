@@ -128,6 +128,19 @@ class Config(BaseSettings):
         default="llx_",
     )
 
+    db_entity: int = Field(
+        description="Dolibarr entity (company) the accounting queries are restricted to",
+        default=1,
+    )
+
+    accounting_tools_enabled: bool = Field(
+        description=(
+            "Expose the general ledger tools. They read the accounting tables over the "
+            "database connection, so configuring DB_* alone does not open them"
+        ),
+        default=False,
+    )
+
     db_ssl_mode: str = Field(
         description=(
             "TLS mode for the analytics database connection: disabled, required "

@@ -24,6 +24,7 @@ from .analytics import (
     ANALYTICS_TOOLS,
     analytics_available,
 )
+from .accounting import ACCOUNTING_TOOLS
 from .capabilities import Capabilities, MissingUserInfoPermission
 from .tools import ALL_TOOLS, ALL_HANDLERS
 from .tools.base import ToolContext
@@ -55,19 +56,29 @@ CAPABILITIES: Capabilities | None = None
 # None means "not yet checked" (annotation is skipped, e.g. in tests).
 ANALYTICS_AVAILABLE: bool | None = None
 
+# Whether ACCOUNTING_TOOLS_ENABLED is set, resolved once at startup.
+ACCOUNTING_ENABLED: bool | None = None
+
 
 def _unavailable_reason(tool_name: str) -> str | None:
     """Why *tool_name* cannot be used right now, or None if it is available.
 
-    Two independent gates: the API user's Dolibarr rights (permission takes
-    precedence, it is the more fundamental reason) and, for the SQL-backed
-    analytics tools, whether the database connection is configured and reachable.
+    The API user's Dolibarr rights come first (permission is the more
+    fundamental reason). The SQL-backed tools then need the database connection
+    configured and reachable, and the accounting ones ACCOUNTING_TOOLS_ENABLED.
     """
     if CAPABILITIES is not None and not CAPABILITIES.is_allowed(tool_name):
         return CAPABILITIES.denial_message(tool_name)
+    if tool_name in ACCOUNTING_TOOLS and ACCOUNTING_ENABLED is False:
+        return "accounting tools are disabled; set ACCOUNTING_TOOLS_ENABLED=true"
     if tool_name in ANALYTICS_TOOLS and ANALYTICS_AVAILABLE is False:
         return (
             "analytics require a database connection; set DB_HOST, DB_NAME, "
+            "DB_USER (and install the [analytics] extra)"
+        )
+    if tool_name in ACCOUNTING_TOOLS and ANALYTICS_AVAILABLE is False:
+        return (
+            "accounting tools require a database connection; set DB_HOST, DB_NAME, "
             "DB_USER (and install the [analytics] extra)"
         )
     return None
@@ -364,7 +375,8 @@ async def main():
         sys.exit(1)
 
     # Test database connection for analytics; advertise the tools only if it works.
-    global ANALYTICS_AVAILABLE
+    global ANALYTICS_AVAILABLE, ACCOUNTING_ENABLED
+    ACCOUNTING_ENABLED = config.accounting_tools_enabled
     if config.db_available:
         try:
             from .analytics import _get_connection
@@ -382,6 +394,11 @@ async def main():
         ANALYTICS_AVAILABLE = False
         print("ℹ️  Database not configured — analytics tools disabled", file=sys.stderr)
         print("📝 Set DB_HOST, DB_NAME, DB_USER, DB_PASSWORD to enable analytics", file=sys.stderr)
+
+    if ACCOUNTING_ENABLED and ANALYTICS_AVAILABLE:
+        print("📒 Accounting tools available (ledger entries, trial balance)", file=sys.stderr)
+    elif ACCOUNTING_ENABLED:
+        print("⚠️  ACCOUNTING_TOOLS_ENABLED is set but the database is unavailable", file=sys.stderr)
 
     # Run server regardless of API/DB status
     print("🚀 Starting Dolibarr MCP server...", file=sys.stderr)

@@ -14,6 +14,7 @@ from __future__ import annotations
 from mcp.types import Tool
 
 from . import (
+    accounting,
     analytics,
     categories,
     contacts,
@@ -42,6 +43,7 @@ _MODULES = [
     categories,
     users,
     analytics,
+    accounting,
     reference,
 ]
 
